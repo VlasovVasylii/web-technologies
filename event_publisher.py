@@ -24,38 +24,6 @@ class RabbitMQEventPublisher:
         self._channel: pika.adapters.blocking_connection.BlockingChannel | None = None
         self._ready = False
 
-    # Инициализация инфраструктуры
-    def _ensure_ready(self) -> None:
-        if self._ready:
-            return
-        try:
-            self._connection = pika.BlockingConnection(
-                pika.ConnectionParameters(host=self.host)
-            )
-            self._channel = self._connection.channel()
-
-            # Объявляем exchange и очередь для автомобилей
-            self._channel.exchange_declare(
-                exchange=CARS_EXCHANGE, exchange_type="fanout", durable=True
-            )
-            self._channel.queue_declare(queue=CARS_QUEUE, durable=True)
-            self._channel.queue_bind(queue=CARS_QUEUE, exchange=CARS_EXCHANGE)
-
-            # Объявляем exchange и очередь для дилеров
-            self._channel.exchange_declare(
-                exchange=DEALERS_EXCHANGE, exchange_type="fanout", durable=True
-            )
-            self._channel.queue_declare(queue=DEALERS_QUEUE, durable=True)
-            self._channel.queue_bind(queue=DEALERS_QUEUE, exchange=DEALERS_EXCHANGE)
-
-            self._ready = True
-            logger.info("RabbitMQ: инфраструктура готова")
-        except Exception as e:
-            logger.error("RabbitMQ: не удалось подключиться — %s", e)
-            self._connection = None
-            self._channel = None
-            self._ready = False
-
     # Публикация
     def publish_car_event(self, event_type: str, car: dict) -> None:
         self._publish(CARS_EXCHANGE, {"eventType": event_type, "car": car})
@@ -63,6 +31,7 @@ class RabbitMQEventPublisher:
     def publish_dealer_event(self, event_type: str, dealer: dict) -> None:
         self._publish(DEALERS_EXCHANGE, {"eventType": event_type, "dealer": dealer})
 
+    # Инициализация инфраструктуры
     def init_infrastructure(self) -> bool:
         """Подключается и объявляет exchange/queue. Возвращает True при успехе."""
         try:
@@ -90,7 +59,6 @@ class RabbitMQEventPublisher:
             return False
 
     def _publish(self, exchange: str, payload: dict) -> None:
-        self._ensure_ready()
         if not self._channel or not self._connection or not self._connection.is_open:
             logger.warning("RabbitMQ: канал недоступен, событие пропущено")
             return
