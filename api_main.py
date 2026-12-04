@@ -14,7 +14,7 @@ BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
 
 
-@asynccontextmanager
+@asynccontextmanager  # Выполнение кода при старте и остановке приложения
 async def lifespan(app: FastAPI):
     publisher = get_publisher()
     if publisher.init_infrastructure():
@@ -31,10 +31,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
-)
 app.include_router(cars_router)
 app.include_router(dealers_router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
